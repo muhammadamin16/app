@@ -21,6 +21,11 @@
     "react-native-svg": "15.16.0",
     "expo-linear-gradient": "~58.0.4",
     "@react-native-async-storage/async-storage": "2.2.0",
-    "lucide-react-native": "^1.0.1"
+    "lucide-react-native": "^1.0.1",
+    "react-native-maps": "1.29.11",
+    "expo-location": "~58.0.23",
+    "expo-blur": "~58.0.6",
+    "leaflet": "^1.9.4",
+    "expo-audio": "~58.0.12"
   }
 }

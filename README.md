@@ -15,7 +15,7 @@ npm start
 - Telefonda Expo Go bilan sinash uchun kompyuter va telefonni bir Wi-Fi tarmog‘iga ulang va QR-kodni skanerlang.
 - Brauzerda ko‘rish uchun terminalda `w` ni bosing.
 
-Savat, sevimlilar va til tanlovi qurilmada saqlanadi. Backend, haqiqiy buyurtma, xarita, yordamchi va profil keyingi bosqichlarga qolgan.
+Savat, sevimlilar va til tanlovi qurilmada saqlanadi. Xarita, do‘kon sahifasi, yordamchi, profil va demo buyurtma tarixi native ekranlarda ochiladi. Xarita OpenStreetMap fonini internetdan yuklaydi. GPS uchun qurilma ruxsati kerak, joylashuvni xaritada qo‘lda ham belgilash mumkin. Haqiqiy akkaunt, sotuvchiga buyurtma yuborish va server ma’lumotlari backend ulanishini kutadi.
 
 ```sh
 npm test

@@ -1,16 +1,22 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  BackHandler, Image, ImageBackground, Pressable, ScrollView, StatusBar,
+  BackHandler, Image, Pressable, ScrollView, StatusBar,
   Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, Heart, MapPin, Search,
   ShoppingBag, Sparkles, Store, UserRound,
 } from 'lucide-react-native';
-import { images, products } from './catalog';
+import { products, shops } from './catalog';
+import Gallery from './Gallery';
+import { Music, Snowfall } from './WinterEffects';
+import GlassNavigation from './GlassNavigation';
+import MapScreen from './map/MapScreen';
+import { Action, Assistant, Checkout, Orders, Profile, Shops } from './LocalScreens';
 import { categories, slides } from './content';
 import { cartSummary, changeQuantity, filterProducts } from './shop.mjs';
 import { styles, ink } from './styles';
@@ -23,7 +29,7 @@ const tabs = [
   ['profile', 'Профиль', 'Profil', UserRound],
 ];
 const categoryCounts = Object.fromEntries(categories.map(([category]) => [
-  category, filterProducts(products, category, '').length,
+  category, filterProducts(products.filter(({ id }) => id !== 'smit'), category, '').length,
 ]));
 const amount = (price, uz) => price.toLocaleString(uz ? 'uz-UZ' : 'ru-RU') + (uz ? ' so‘m' : ' сум');
 
@@ -56,6 +62,7 @@ function Carousel({ uz, onCategory }) {
     return () => clearTimeout(timer);
   }, [index, width]);
 
+  const photoWidth = Math.max(width, 1008);
   return (
     <View style={styles.carousel} onLayout={({ nativeEvent }) => {
       const nextWidth = nativeEvent.layout.width;
@@ -71,8 +78,9 @@ function Carousel({ uz, onCategory }) {
             setIndex(Math.max(0, Math.min(slides.length - 1, Math.round(nativeEvent.contentOffset.x / width))));
           }}>
           {slides.map((slide) => (
-            <ImageBackground key={slide.category} source={slide.image} style={[styles.hero, { width }]}>
-              <LinearGradient colors={['#23130ae0', '#23130a5c']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.heroOverlay}>
+            <View key={slide.category} style={[styles.hero, { width }]}>
+              <Image source={slide.image} resizeMode="cover" style={[styles.heroPhoto, { width: photoWidth, left: (width - photoWidth) * 0.65 }]} />
+              <LinearGradient colors={['#23130aed', '#23130a99', '#23130a66']} locations={[0, 0.7, 1]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.heroOverlay}>
                 <Text style={styles.heroTitle}>{slide.title[uz]}</Text>
                 <Text style={styles.heroDescription}>{slide.description[uz]}</Text>
                 <Pressable accessibilityRole="button" style={styles.heroAction} onPress={() => onCategory(slide.category)}>
@@ -80,7 +88,7 @@ function Carousel({ uz, onCategory }) {
                   <ArrowRight size={17} color="#fff" />
                 </Pressable>
               </LinearGradient>
-            </ImageBackground>
+            </View>
           ))}
         </ScrollView>
       )}
@@ -96,34 +104,40 @@ function Carousel({ uz, onCategory }) {
   );
 }
 
-function ProductCard({ product, saved, onFavorite, onOpen, onAdd, uz }) {
+function ProductCard({ product, saved, onFavorite, onOpen, onAdd, onRemove, quantity, uz }) {
   return (
     <View style={styles.card}>
-      <Pressable accessibilityRole="button" onPress={onOpen}>
-        <Image source={images[product.image]} style={styles.productImage} />
-        <View style={styles.productInfo}>
-          <Text style={styles.muted} numberOfLines={1}>{product.seller}</Text>
-          <Text style={styles.name} numberOfLines={2}>{product.name}</Text>
-          <Text style={styles.price}>{amount(product.price, uz)}</Text>
+      <Gallery product={product} onOpen={onOpen}>
+        <View style={styles.favoriteOverlay}>
+          <IconButton icon={Heart} label={uz ? 'Sevimlilarga' : 'В избранное'} onPress={onFavorite} active={saved} />
         </View>
-      </Pressable>
-      <View style={styles.favoriteOverlay}>
-        <IconButton icon={Heart} label={uz ? 'Sevimlilar' : 'Избранное'} onPress={onFavorite} active={saved} />
+      </Gallery>
+      <View style={styles.productInfo}>
+        <Text style={styles.muted} numberOfLines={1}>{product.seller} · {product.category}</Text>
+        <Pressable accessibilityRole="button" onPress={onOpen}><Text style={styles.name} numberOfLines={2}>{product.name}</Text></Pressable>
+        <Text style={styles.price}>{amount(product.price, uz)}</Text>
+        {quantity > 0 ? (
+          <View style={styles.quantity}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Уменьшить" onPress={onRemove} style={styles.step}><Text>−</Text></Pressable>
+            <Text style={styles.label}>{quantity}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Увеличить" onPress={onAdd} style={styles.step}><Text>+</Text></Pressable>
+          </View>
+        ) : <Action title={uz ? 'Savatga' : 'В корзину'} onPress={onAdd} icon={ShoppingBag} />}
       </View>
-      <Pressable accessibilityRole="button" onPress={onAdd} style={styles.pill}>
-        <ShoppingBag size={15} color={ink} />
-        <Text style={styles.label}>{uz ? 'Savatga' : 'В корзину'}</Text>
-      </Pressable>
     </View>
   );
 }
 
 const storageKey = 'bakeu-native-v1';
-const initialData = { cart: {}, favorites: [], language: 0 };
+const initialData = { cart: {}, favorites: [], language: 0, orders: [], chat: [], position: null };
 
 function Storefront() {
   const [screen, setScreen] = useState('home');
   const [detail, setDetail] = useState(null);
+  const [shop, setShop] = useState(null);
+  const [order, setOrder] = useState(null);
+  const [catalogMode, setCatalogMode] = useState('products');
+  const blurTarget = useRef(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Все');
   const [limit, setLimit] = useState(8);
@@ -138,7 +152,7 @@ function Storefront() {
       if (!value || !active) return;
       const saved = JSON.parse(value);
       if (saved && typeof saved.cart === 'object' && saved.cart && Array.isArray(saved.favorites)) {
-        setData({ ...saved, language: saved.language === 1 ? 1 : 0 });
+        setData({ ...initialData, ...saved, language: saved.language === 1 ? 1 : 0 });
       }
     }).catch(() => {}).finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
@@ -147,20 +161,26 @@ function Storefront() {
     if (loaded) AsyncStorage.setItem(storageKey, JSON.stringify(data)).catch(() => {});
   }, [data, loaded]);
 
-  function navigate(next) {
+  const navigate = useCallback((next) => {
     setDetail(null);
+    setShop(null);
+    setOrder(null);
     setScreen(next);
     scroll.current?.scrollTo({ y: 0, animated: false });
-  }
+  }, []);
 
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       if (detail) { setDetail(null); return true; }
+      if (shop) { setShop(null); return true; }
+      if (order) { setOrder(null); return true; }
+      if (screen === 'checkout') { navigate('cart'); return true; }
+      if (screen === 'orders') { navigate('profile'); return true; }
       if (screen !== 'home') { navigate('home'); return true; }
       return false;
     });
     return () => back.remove();
-  }, [detail, screen]);
+  }, [detail, navigate, order, screen, shop]);
 
   function selectCategory(next) {
     setCategory(next);
@@ -183,11 +203,44 @@ function Storefront() {
 
   const uz = data.language;
   const summary = cartSummary(products, data.cart);
+  function savePosition(position) {
+    setData((current) => ({ ...current, position }));
+  }
+
+  function openProduct(product) {
+    setDetail(product);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  function openShop(seller) {
+    setDetail(null);
+    setShop(seller);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  function submitOrder({ pickup }) {
+    const id = Date.now();
+    setData((current) => {
+      const cart = cartSummary(products, current.cart);
+      if (!cart.count) return current;
+      const lines = cart.lines.map(({ id: productId, name, quantity }) => ({ id: productId, name, quantity }));
+      return { ...current, cart: {}, orders: [{ id, pickup, total: cart.total, lines }, ...current.orders] };
+    });
+    navigate('orders');
+  }
+
+  function renderProduct(product) {
+    return <ProductCard key={product.id} product={product} saved={data.favorites.includes(product.id)}
+      onFavorite={() => toggleFavorite(product.id)} onOpen={() => openProduct(product)}
+      onAdd={() => add(product.id)} onRemove={() => add(product.id, -1)}
+      quantity={data.cart[product.id] || 0} uz={uz} />;
+  }
+
   const visible = screen === 'favorites'
     ? products.filter((product) => data.favorites.includes(product.id))
-    : filterProducts(products, category, query);
-  const shouldShowCatalog = !detail && ['home', 'catalog', 'favorites'].includes(screen);
-  const placeholder = tabs.find(([id]) => id === screen);
+    : filterProducts(products.filter(({ id }) => id !== 'smit'), category, query);
+  const showShops = screen === 'catalog' && catalogMode === 'shops';
+  const shouldShowCatalog = !detail && !shop && !showShops && ['home', 'catalog', 'favorites'].includes(screen);
   const cartLabel = uz ? 'Savat' : 'Корзина';
   const favoriteLabel = uz ? 'Sevimlilar' : 'Избранное';
 
@@ -196,8 +249,8 @@ function Storefront() {
       <StatusBar barStyle="dark-content" />
       <View style={styles.page}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel="BakeU" onPress={() => detail ? setDetail(null) : navigate('home')}>
-            {detail ? <ArrowLeft size={24} color={ink} /> : <Image source={require('../assets/header-logo.png')} resizeMode="contain" style={styles.logo} />}
+          <Pressable accessibilityRole="button" accessibilityLabel="BakeU" onPress={() => detail ? setDetail(null) : shop ? setShop(null) : order ? setOrder(null) : navigate('home')}>
+            {detail || shop || order ? <ArrowLeft size={24} color={ink} /> : <Image source={require('../assets/header-logo.png')} resizeMode="contain" style={styles.logo} />}
           </Pressable>
           <View style={styles.headerActions}>
             <View style={styles.language}>
@@ -216,8 +269,9 @@ function Storefront() {
             <IconButton icon={ShoppingBag} label={cartLabel} count={summary.count} onPress={() => navigate('cart')} />
           </View>
         </View>
-        <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {screen === 'home' && !detail && (
+        <BlurTargetView ref={blurTarget} style={styles.fill}>
+        <ScrollView ref={scroll} nestedScrollEnabled style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {screen === 'home' && !detail && !shop && (
             <>
               <Carousel uz={uz} onCategory={(next) => {
                 setQuery('');
@@ -233,11 +287,18 @@ function Storefront() {
               </Pressable>
             </>
           )}
+          {screen === 'catalog' && !detail && !shop && (
+            <View style={styles.catalogTabs}>
+              <Action title={uz ? 'Mahsulotlar' : 'Товары'} onPress={() => setCatalogMode('products')} />
+              <Action title={uz ? 'Qandolatchilar' : 'Кондитеры'} onPress={() => setCatalogMode('shops')} />
+            </View>
+          )}
+          {showShops && !detail && !shop && <Shops uz={uz} openShop={openShop} />}
           {shouldShowCatalog && (
             <View style={screen === 'home' && styles.homeCatalog} onLayout={({ nativeEvent }) => setCatalogTop(nativeEvent.layout.y)}>
               <Text style={styles.heading}>{screen === 'home' ? (uz ? 'Top mahsulotlar' : 'Топ товары') : screen === 'favorites' ? favoriteLabel : (uz ? 'Katalog' : 'Каталог')}</Text>
               {screen === 'home' && (
-                <Pressable accessibilityRole="button" style={[styles.pill, styles.allProducts]} onPress={() => navigate('catalog')}>
+                <Pressable accessibilityRole="button" style={[styles.pill, styles.allProducts]} onPress={() => { setCatalogMode('products'); navigate('catalog'); }}>
                   <Text style={styles.label}>{uz ? 'Barcha mahsulotlar' : 'Смотреть все товары'}</Text><ArrowUpRight color={ink} size={15} />
                 </Pressable>
               )}
@@ -263,13 +324,7 @@ function Storefront() {
               )}
               {!visible.length && <Text style={styles.muted}>{uz ? 'Mahsulot topilmadi' : 'Товары не найдены'}</Text>}
               <View style={styles.grid}>
-                {visible.slice(0, screen === 'favorites' ? visible.length : limit).map((product) => (
-                  <ProductCard key={product.id} product={product} saved={data.favorites.includes(product.id)}
-                    onFavorite={() => toggleFavorite(product.id)} onOpen={() => {
-                      setDetail(product);
-                      scroll.current?.scrollTo({ y: 0, animated: false });
-                    }} onAdd={() => add(product.id)} uz={uz} />
-                ))}
+                {visible.slice(0, screen === 'favorites' ? visible.length : limit).map(renderProduct)}
               </View>
               {screen !== 'favorites' && visible.length > limit && (
                 <Pressable accessibilityRole="button" style={[styles.pill, styles.more]} onPress={() => setLimit(limit + 8)}>
@@ -278,10 +333,29 @@ function Storefront() {
               )}
             </View>
           )}
+          {screen === 'home' && !detail && !shop && (
+            <View style={styles.homeBelow}>
+              <Shops uz={uz} openShop={openShop} compact />
+              <Action title={uz ? 'Barcha qandolatchilar' : 'Все продавцы'} onPress={() => { setCatalogMode('shops'); navigate('catalog'); }} />
+              <Action title={uz ? 'BakeU yordamchisi' : 'Спросить помощника BakeU'} icon={Sparkles} onPress={() => navigate('assistant')} />
+            </View>
+          )}
+          {shop && !detail && (
+            <View style={styles.detail}>
+              <Text style={styles.heading}>{shop.name}</Text>
+              <Text style={styles.name}>{shop.rating ? '★ ' + shop.rating : ''} {shop.address}</Text>
+              {!!shop.hours && <Text style={styles.muted}>{shop.hours}</Text>}
+              <Text style={styles.muted}>{shop.about}</Text>
+              <Text style={styles.name}>{uz ? 'Do‘kon mahsulotlari' : 'Товары магазина'}</Text>
+              <View style={styles.grid}>{products.filter((product) => product.shopId === shop.id).map(renderProduct)}</View>
+              {!!shop.reviews?.length && <Text style={styles.name}>{uz ? 'Sharhlar' : 'Отзывы'}</Text>}
+              {shop.reviews?.map((review) => <Text style={styles.muted} key={review.id}>{review.author} · ★ {review.rating} · {review.text}</Text>)}
+            </View>
+          )}
           {detail && (
             <View style={styles.detail}>
-              <Image source={images[detail.image]} style={styles.detailImage} />
-              <Text style={styles.muted}>{detail.seller}</Text>
+              <Gallery key={detail.id} product={detail} large />
+              <Action title={detail.seller} onPress={() => { const seller = shops.find(({ id }) => id === detail.shopId); if (seller) openShop(seller); }} />
               <Text style={styles.heading}>{detail.name}</Text>
               <Text style={styles.price}>{amount(detail.price, uz)}</Text>
               <Pressable accessibilityRole="button" style={styles.pill} onPress={() => add(detail.id)}>
@@ -289,7 +363,7 @@ function Storefront() {
               </Pressable>
             </View>
           )}
-          {screen === 'cart' && !detail && (
+          {screen === 'cart' && !detail && !shop && (
             <View style={styles.detail}>
               <Text style={styles.heading}>{cartLabel}</Text>
               {!summary.count && <Text style={styles.muted}>{uz ? 'Savat bo‘sh' : 'Корзина пуста'}</Text>}
@@ -301,28 +375,27 @@ function Storefront() {
                   <Pressable accessibilityRole="button" accessibilityLabel={uz ? 'Ko‘paytirish' : 'Увеличить'} onPress={() => add(item.id)} style={styles.step}><Text>+</Text></Pressable>
                 </View>
               ))}
-              {!!summary.count && <Text style={styles.price}>{uz ? 'Jami' : 'Итого'}: {amount(summary.total, uz)}</Text>}
+              {!!summary.count && <>
+                <Text style={styles.price}>{uz ? 'Jami' : 'Итого'}: {amount(summary.total, uz)}</Text>
+                <Action title={uz ? 'Buyurtmani rasmiylashtirish' : 'Оформить заказ'} onPress={() => navigate('checkout')} />
+              </>}
             </View>
           )}
-          {!detail && placeholder && !shouldShowCatalog && (
-            <View style={styles.detail}>
-              <Text style={styles.heading}>{placeholder[uz + 1]}</Text>
-              <Text style={styles.muted}>{uz ? 'Bu bo‘lim keyingi bosqichda ochiladi.' : 'Раздел появится на следующем этапе.'}</Text>
-            </View>
-          )}
+          {screen === 'map' && !detail && !shop && <MapScreen uz={uz} position={data.position} savePosition={savePosition} openItem={(kind, item) => {
+            if (kind === 'products') openProduct(products.find(({ id }) => id === item.id));
+            else openShop(shops.find(({ id }) => id === item.id));
+          }} />}
+          {screen === 'assistant' && <Assistant uz={uz} history={data.chat}
+            saveHistory={(item) => setData((current) => ({ ...current, chat: [...current.chat, item] }))}
+            onMap={() => navigate('map')} onCatalog={(filter) => { setQuery(''); selectCategory(filter || 'Все'); setCatalogMode('products'); navigate('catalog'); }} />}
+          {screen === 'profile' && <Profile uz={uz} orders={data.orders} openOrders={() => navigate('orders')} openFavorites={() => navigate('favorites')} />}
+          {screen === 'checkout' && <Checkout uz={uz} count={summary.count} total={summary.total} submit={submitOrder} />}
+          {screen === 'orders' && <Orders uz={uz} orders={data.orders} order={order} openOrder={setOrder} />}
         </ScrollView>
-        <View style={styles.navigationShell} pointerEvents="box-none">
-          <LinearGradient colors={['#fffaf8fa', '#f8e3e6']} style={styles.navigation}>
-            {tabs.map(([id, ru, translation, Icon]) => (
-              <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: screen === id && !detail }}
-                style={[styles.tab, screen === id && !detail && styles.activeTab]} onPress={() => navigate(id)}>
-                <Icon size={20} color={screen === id && !detail ? '#a66716' : ink} />
-                <Text numberOfLines={1} style={styles.tabLabel}>{uz ? translation : ru}</Text>
-              </Pressable>
-            ))}
-          </LinearGradient>
-          <Image pointerEvents="none" source={require('../assets/winter-bear.png')} resizeMode="contain" style={styles.bear} />
-        </View>
+        <Snowfall />
+        </BlurTargetView>
+        <Music uz={uz} />
+        <GlassNavigation tabs={tabs} active={detail || shop || order ? null : screen} uz={uz} navigate={navigate} blurTarget={blurTarget} />
       </View>
     </SafeAreaView>
   );
