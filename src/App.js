@@ -17,6 +17,7 @@ import { Music, Snowfall } from './WinterEffects';
 import GlassNavigation from './GlassNavigation';
 import MapScreen from './map/MapScreen';
 import { Action, Assistant, Checkout, Orders, Profile, Shops } from './LocalScreens';
+import { CartScreen, Messages, SearchField, ShopScreen } from './ShoppingScreens';
 import { categories, slides } from './content';
 import { cartSummary, changeQuantity, filterProducts } from './shop.mjs';
 import { styles, ink } from './styles';
@@ -129,13 +130,15 @@ function ProductCard({ product, saved, onFavorite, onOpen, onAdd, onRemove, quan
 }
 
 const storageKey = 'bakeu-native-v1';
-const initialData = { cart: {}, favorites: [], language: 0, orders: [], chat: [], position: null };
+const initialData = { cart: {}, favorites: [], language: 0, orders: [], chat: [], position: null, messages: {}, following: [] };
 
 function Storefront() {
   const [screen, setScreen] = useState('home');
   const [detail, setDetail] = useState(null);
   const [shop, setShop] = useState(null);
   const [order, setOrder] = useState(null);
+  const [conversation, setConversation] = useState(null);
+  const [shopQuery, setShopQuery] = useState('');
   const [catalogMode, setCatalogMode] = useState('products');
   const blurTarget = useRef(null);
   const [query, setQuery] = useState('');
@@ -165,6 +168,7 @@ function Storefront() {
     setDetail(null);
     setShop(null);
     setOrder(null);
+    setConversation(null);
     setScreen(next);
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, []);
@@ -174,13 +178,15 @@ function Storefront() {
       if (detail) { setDetail(null); return true; }
       if (shop) { setShop(null); return true; }
       if (order) { setOrder(null); return true; }
+      if (screen === 'messages' && conversation) { setConversation(null); return true; }
+      if (screen === 'messages') { navigate('profile'); return true; }
       if (screen === 'checkout') { navigate('cart'); return true; }
       if (screen === 'orders') { navigate('profile'); return true; }
       if (screen !== 'home') { navigate('home'); return true; }
       return false;
     });
     return () => back.remove();
-  }, [detail, navigate, order, screen, shop]);
+  }, [conversation, detail, navigate, order, screen, shop]);
 
   function selectCategory(next) {
     setCategory(next);
@@ -218,6 +224,30 @@ function Storefront() {
     scroll.current?.scrollTo({ y: 0, animated: false });
   }
 
+  function updateCart(transform) {
+    setData((current) => ({ ...current, cart: transform(current.cart) }));
+  }
+
+  function openChat(seller) {
+    navigate('messages');
+    setConversation(seller);
+  }
+
+  function saveDraft(shopId, value) {
+    const id = Date.now();
+    setData((current) => ({
+      ...current,
+      messages: { ...current.messages, [shopId]: [...(current.messages[shopId] || []), { id, text: value }] },
+    }));
+  }
+
+  function toggleFollow(id) {
+    setData((current) => ({
+      ...current,
+      following: current.following.includes(id) ? current.following.filter((item) => item !== id) : [...current.following, id],
+    }));
+  }
+
   function submitOrder({ pickup }) {
     const id = Date.now();
     setData((current) => {
@@ -240,6 +270,11 @@ function Storefront() {
     ? products.filter((product) => data.favorites.includes(product.id))
     : filterProducts(products.filter(({ id }) => id !== 'smit'), category, query);
   const showShops = screen === 'catalog' && catalogMode === 'shops';
+  const shopSearch = shopQuery.trim().toLocaleLowerCase();
+  const shopResults = shopSearch
+    ? shops.filter((item) => [item.name, item.description].some((field) => field?.toLocaleLowerCase().includes(shopSearch)) ||
+      products.some((product) => product.shopId === item.id && product.name.toLocaleLowerCase().includes(shopSearch)))
+    : shops;
   const shouldShowCatalog = !detail && !shop && !showShops && ['home', 'catalog', 'favorites'].includes(screen);
   const cartLabel = uz ? 'Savat' : 'Корзина';
   const favoriteLabel = uz ? 'Sevimlilar' : 'Избранное';
@@ -290,10 +325,17 @@ function Storefront() {
           {screen === 'catalog' && !detail && !shop && (
             <View style={styles.catalogTabs}>
               <Action title={uz ? 'Mahsulotlar' : 'Товары'} onPress={() => setCatalogMode('products')} />
-              <Action title={uz ? 'Qandolatchilar' : 'Кондитеры'} onPress={() => setCatalogMode('shops')} />
+              <Action title={uz ? 'Sotuvchilar' : 'Продавцы'} onPress={() => setCatalogMode('shops')} />
             </View>
           )}
-          {showShops && !detail && !shop && <Shops uz={uz} openShop={openShop} />}
+          {showShops && !detail && !shop && (
+            <View style={styles.detail}>
+              <Text style={styles.heading}>{uz ? 'Do‘konlar' : 'Магазины'}</Text>
+              <SearchField label={uz ? 'Do‘kon qidirish' : 'Поиск магазина'} value={shopQuery} onChange={setShopQuery} />
+              <Text style={styles.muted}>{shopResults.length} {uz ? 'ta do‘kon' : 'магазинов'}</Text>
+              <Shops list={shopResults} uz={uz} openShop={openShop} hideTitle />
+            </View>
+          )}
           {shouldShowCatalog && (
             <View style={screen === 'home' && styles.homeCatalog} onLayout={({ nativeEvent }) => setCatalogTop(nativeEvent.layout.y)}>
               <Text style={styles.heading}>{screen === 'home' ? (uz ? 'Top mahsulotlar' : 'Топ товары') : screen === 'favorites' ? favoriteLabel : (uz ? 'Katalog' : 'Каталог')}</Text>
@@ -340,18 +382,8 @@ function Storefront() {
               <Action title={uz ? 'BakeU yordamchisi' : 'Спросить помощника BakeU'} icon={Sparkles} onPress={() => navigate('assistant')} />
             </View>
           )}
-          {shop && !detail && (
-            <View style={styles.detail}>
-              <Text style={styles.heading}>{shop.name}</Text>
-              <Text style={styles.name}>{shop.rating ? '★ ' + shop.rating : ''} {shop.address}</Text>
-              {!!shop.hours && <Text style={styles.muted}>{shop.hours}</Text>}
-              <Text style={styles.muted}>{shop.about}</Text>
-              <Text style={styles.name}>{uz ? 'Do‘kon mahsulotlari' : 'Товары магазина'}</Text>
-              <View style={styles.grid}>{products.filter((product) => product.shopId === shop.id).map(renderProduct)}</View>
-              {!!shop.reviews?.length && <Text style={styles.name}>{uz ? 'Sharhlar' : 'Отзывы'}</Text>}
-              {shop.reviews?.map((review) => <Text style={styles.muted} key={review.id}>{review.author} · ★ {review.rating} · {review.text}</Text>)}
-            </View>
-          )}
+          {shop && !detail && <ShopScreen key={shop.id} shop={shop} uz={uz} renderProduct={renderProduct}
+            followed={data.following.includes(shop.id)} follow={toggleFollow} openChat={openChat} />}
           {detail && (
             <View style={styles.detail}>
               <Gallery key={detail.id} product={detail} large />
@@ -363,24 +395,9 @@ function Storefront() {
               </Pressable>
             </View>
           )}
-          {screen === 'cart' && !detail && !shop && (
-            <View style={styles.detail}>
-              <Text style={styles.heading}>{cartLabel}</Text>
-              {!summary.count && <Text style={styles.muted}>{uz ? 'Savat bo‘sh' : 'Корзина пуста'}</Text>}
-              {summary.lines.map((item) => (
-                <View style={styles.cartRow} key={item.id}>
-                  <Text style={[styles.name, styles.fill]}>{item.name}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={uz ? 'Kamaytirish' : 'Уменьшить'} onPress={() => add(item.id, -1)} style={styles.step}><Text>−</Text></Pressable>
-                  <Text>{item.quantity}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={uz ? 'Ko‘paytirish' : 'Увеличить'} onPress={() => add(item.id)} style={styles.step}><Text>+</Text></Pressable>
-                </View>
-              ))}
-              {!!summary.count && <>
-                <Text style={styles.price}>{uz ? 'Jami' : 'Итого'}: {amount(summary.total, uz)}</Text>
-                <Action title={uz ? 'Buyurtmani rasmiylashtirish' : 'Оформить заказ'} onPress={() => navigate('checkout')} />
-              </>}
-            </View>
-          )}
+          {screen === 'cart' && !detail && !shop && <CartScreen uz={uz} summary={summary} add={add}
+            clear={() => updateCart(() => ({}))} remove={(id) => updateCart((cart) => changeQuantity(cart, id, -cart[id]))}
+            openProduct={openProduct} onCheckout={() => navigate('checkout')} onHome={() => navigate('home')} />}
           {screen === 'map' && !detail && !shop && <MapScreen uz={uz} position={data.position} savePosition={savePosition} openItem={(kind, item) => {
             if (kind === 'products') openProduct(products.find(({ id }) => id === item.id));
             else openShop(shops.find(({ id }) => id === item.id));
@@ -388,14 +405,16 @@ function Storefront() {
           {screen === 'assistant' && <Assistant uz={uz} history={data.chat}
             saveHistory={(item) => setData((current) => ({ ...current, chat: [...current.chat, item] }))}
             onMap={() => navigate('map')} onCatalog={(filter) => { setQuery(''); selectCategory(filter || 'Все'); setCatalogMode('products'); navigate('catalog'); }} />}
-          {screen === 'profile' && <Profile uz={uz} orders={data.orders} openOrders={() => navigate('orders')} openFavorites={() => navigate('favorites')} />}
+          {screen === 'profile' && <Profile uz={uz} orders={data.orders} openOrders={() => navigate('orders')} openFavorites={() => navigate('favorites')} openMessages={() => navigate('messages')} />}
+          {screen === 'messages' && <Messages uz={uz} selected={conversation}
+            onSelect={setConversation} messages={data.messages} saveDraft={saveDraft} />}
           {screen === 'checkout' && <Checkout uz={uz} count={summary.count} total={summary.total} submit={submitOrder} />}
           {screen === 'orders' && <Orders uz={uz} orders={data.orders} order={order} openOrder={setOrder} />}
         </ScrollView>
         <Snowfall />
         </BlurTargetView>
         <Music uz={uz} />
-        <GlassNavigation tabs={tabs} active={detail || shop || order ? null : screen} uz={uz} navigate={navigate} blurTarget={blurTarget} />
+        <GlassNavigation tabs={tabs} active={shop ? 'catalog' : ['messages', 'orders'].includes(screen) ? 'profile' : screen} uz={uz} navigate={navigate} blurTarget={blurTarget} />
       </View>
     </SafeAreaView>
   );

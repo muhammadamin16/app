@@ -64,6 +64,9 @@ export const styles = StyleSheet.create({
   catalogTabs: { flexDirection: 'row', gap: 8, marginBottom: 16 },
   quantity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   field: { minHeight: 46, borderRadius: 13, borderWidth: 1, borderColor: '#e7dbcd', paddingHorizontal: 12, backgroundColor: '#fffaf4', color: ink },
+  accountPanel: { padding: 18, borderRadius: 22, backgroundColor: '#fffaf5', borderWidth: 1, borderColor: '#fff', gap: 12 },
+  accountLogo: { width: 105, height: 44, alignSelf: 'center' },
+  phoneField: { minHeight: 49, paddingHorizontal: 12, borderRadius: 13, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#ebdfd2', backgroundColor: '#fffdf9' },
   chatQuestion: { maxWidth: '90%', alignSelf: 'flex-end', backgroundColor: '#f3dfcd', color: ink, borderRadius: 15, padding: 12 },
   chatAnswer: { maxWidth: '90%', alignSelf: 'flex-start', backgroundColor: '#fffaf4', color: ink, borderRadius: 15, padding: 12 },
 });

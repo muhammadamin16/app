@@ -13,10 +13,10 @@ export function Action({ title, onPress, icon: Icon }) {
   );
 }
 
-export function Shops({ list = shops, uz, openShop, compact }) {
+export function Shops({ list = shops, uz, openShop, compact, hideTitle }) {
   return (
     <View style={styles.detail}>
-      <Text style={styles.heading}>{uz ? 'Qandolatchilar' : 'Знакомьтесь, кондитеры'}</Text>
+      {!hideTitle && <Text style={styles.heading}>{uz ? 'Qandolatchilar' : 'Знакомьтесь, кондитеры'}</Text>}
       <View style={styles.grid}>
         {list.slice(0, compact ? 4 : list.length).map((shop) => {
           const main = products.find((product) => product.shopId === shop.id);
@@ -109,14 +109,48 @@ export function Checkout({ uz, count, total, submit }) {
   );
 }
 
-export function Profile({ uz, orders, openOrders, openFavorites }) {
+export function Profile({ uz, orders, openOrders, openFavorites, openMessages }) {
+  const [register, setRegister] = useState(false);
+  const [seller, setSeller] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [notice, setNotice] = useState('');
+  const t = (ru, translation) => uz ? translation : ru;
+
+  function requestCode() {
+    setNotice(phone.length === 9
+      ? t('Вход через Telegram станет доступен после подключения сервера.', 'Telegram orqali kirish server ulanganda ishlaydi.')
+      : t('Введите 9 цифр после +998.', '+998 dan keyin 9 ta raqam kiriting.'));
+  }
+
   return (
     <View style={styles.detail}>
-      <Text style={styles.heading}>{uz ? 'Profil' : 'Профиль'}</Text>
-      <Text style={styles.name}>{uz ? 'Mehmon' : 'Гость'}</Text>
-      <Text style={styles.muted}>{uz ? 'Akkauntga kirish backend ulanganda ishlaydi.' : 'Вход в аккаунт будет доступен после подключения сервера.'}</Text>
-      <Action title={uz ? 'Sevimlilar' : 'Избранное'} onPress={openFavorites} />
-      <Action title={uz ? 'Buyurtmalar (' + orders.length + ')' : 'Мои заказы (' + orders.length + ')'} onPress={openOrders} />
+      <View style={styles.accountPanel}>
+        <Image source={require('../assets/header-logo.png')} resizeMode="contain" style={styles.accountLogo} />
+        <Text style={styles.heading}>{register ? t('Создать аккаунт', 'Akkaunt ochish') : t('С возвращением', 'Xush kelibsiz')}</Text>
+        <Text style={styles.muted}>{t('Введите номер телефона для входа через Telegram.', 'Telegram orqali kirish uchun telefon raqamingizni yozing.')}</Text>
+        {register && <>
+          <View style={styles.catalogTabs}>
+            <Action title={seller ? t('Покупатель', 'Xaridor') : t('Покупатель ✓', 'Xaridor ✓')} onPress={() => setSeller(false)} />
+            <Action title={seller ? t('Продавец ✓', 'Sotuvchi ✓') : t('Продавец', 'Sotuvchi')} onPress={() => setSeller(true)} />
+          </View>
+          <TextInput key="name" style={styles.field} placeholder={t('Ваше имя', 'Ismingiz')} />
+          {seller && <TextInput key="shop" style={styles.field} placeholder={t('Название магазина', 'Do‘kon nomi')} />}
+        </>}
+        <Text style={styles.label}>{t('Телефон', 'Telefon')}</Text>
+        <View style={styles.phoneField}>
+          <Text style={styles.label}>+998</Text>
+          <TextInput accessibilityLabel={t('Телефон', 'Telefon')} style={styles.input}
+            keyboardType="phone-pad" autoComplete="tel-national" value={phone} placeholder="90 123 45 67"
+            onChangeText={(value) => { setPhone(value.replace(/[^0-9]/g, '').slice(0, 9)); setNotice(''); }} />
+        </View>
+        <Action title={t('Отправить код', 'Kodni yuborish')} icon={ArrowUpRight} onPress={requestCode} />
+        {!!notice && <Text accessibilityRole="alert" style={styles.muted}>{notice}</Text>}
+        <Action title={register ? t('Уже есть аккаунт? Войти', 'Akkauntingiz bormi? Kirish') : t('Зарегистрироваться', 'Ro‘yxatdan o‘tish')}
+          onPress={() => { setRegister(!register); setNotice(''); }} />
+      </View>
+      <Action title={t('Сообщения', 'Xabarlar')} onPress={openMessages} />
+      <Action title={t('Избранное', 'Sevimlilar')} onPress={openFavorites} />
+      <Action title={(uz ? 'Buyurtmalar' : 'Мои заказы') + ' (' + orders.length + ')'} onPress={openOrders} />
     </View>
   );
 }
