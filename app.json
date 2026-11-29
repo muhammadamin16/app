@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "BakeU",
+    "slug": "bakeu-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/logo.png",
+    "ios": { "bundleIdentifier": "uz.bakeu.mobile" },
+    "android": { "package": "uz.bakeu.mobile" },
+    "web": { "bundler": "metro" }
+  }
+}
