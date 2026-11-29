@@ -7,18 +7,16 @@
     "start": "expo start",
     "start:tunnel": "expo start --tunnel",
     "check": "expo install --check",
-    "test": "node --test",
     "bundle": "expo export --platform all"
   },
   "dependencies": {
+    "@expo/metro-runtime": "~58.0.17",
     "expo": "~58.1.0",
     "react": "19.3.0",
-    "react-native": "0.88.1",
     "react-dom": "19.3.0",
-    "react-native-web": "~0.21.4",
+    "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
-    "@react-native-async-storage/async-storage": "2.2.0",
-    "react-native-webview": "14.0.1",
-    "@expo/metro-runtime": "~58.0.17"
+    "react-native-web": "~0.21.4",
+    "react-native-webview": "14.0.1"
   }
 }

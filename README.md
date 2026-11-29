@@ -1,36 +1,33 @@
 # BakeU Mobile
 
-React Native ilovasi, Expo SDK 58. iPhone va Android’da Expo Go bilan sinash mumkin. Telefoningizdagi Expo Go versiyasi SDK 58’ni qo‘llashi kerak.
+Expo SDK 58 ilovasi BakeU saytini ilova ichida ochadi. Bosh sahifa, logo, header, pastki menyu, katalog va profil saytning o‘zidan yuklanadi. Ilovaga internet kerak.
 
-## Telefonda ochish
+## Ishga tushirish
 
-Kompyuterga Node.js 24 LTS o‘rnating. Terminalda:
+Node.js 24 LTS bilan:
 
 ```sh
-git clone https://github.com/muhammadamin16/app.git
-cd app
 npm ci
 npm start
 ```
 
-Kompyuter va telefonni bitta Wi‑Fi tarmog‘iga ulang. Android’da Expo Go’dagi **Scan QR code** tugmasidan foydalaning. iPhone’da QR-kodni Kamera bilan skanerlab, Expo Go’da oching. Terminalni ochiq qoldiring.
+- Android Studio emulatorda ishlayotgan bo‘lsa, terminalda `a` ni bosing.
+- Telefonda Expo Go bilan sinash uchun kompyuter va telefonni bitta Wi-Fi tarmog‘iga ulang va QR-kodni skanerlang.
+- Brauzerda mobil o‘lchamda tekshirish uchun terminalda `w` ni bosing va DevTools’dagi telefon rejimini yoqing. Brauzer varianti saytni iframe ichida ochadi. Server iframe’ga ruxsat bermasa, sayt manzilini brauzerda to‘g‘ridan-to‘g‘ri oching.
 
-Agar ikkala qurilma turli tarmoqlarda bo‘lsa, Expo tunnelini ishlating. Expo CLI so‘rasa, tunnel uchun `@expo/ngrok` paketini o‘rnatishga rozilik bering.
+## Sayt kodidagi o‘zgarishlarni ko‘rish
 
-```sh
-npm run start:tunnel
-```
+Saytning standart manzili `https://bakeuuz-production.up.railway.app/`. Shu manzilga yangi versiya chiqqach, ilovani qayta ochib yangilangan saytni ko‘rasiz.
 
-## Ilovada nimalar bor
+Lokal saytda ishlash uchun avval `BakeU.UZ` reposida `npm run dev -- --host 0.0.0.0` ni ishga tushiring. Keyin shu Expo loyihasida `.env.local` fayliga o‘zingizga mos manzilni yozing:
 
-- Native bosh sahifa, qidiriladigan katalog, mahsulot kartalari va savat. Demo katalog BakeU.UZ sayti kodidan olingan.
-- Savat va demo buyurtmalar shu qurilmada saqlanadi. Demo buyurtma sotuvchiga yuborilmaydi.
-- **Сайт** tugmasi, xarita va profilga kirish BakeU saytini ilova ichida ochadi. Saytdagi xaridlar saytning o‘z savati va xizmatlari orqali ishlaydi.
+- Android Studio emulator: `EXPO_PUBLIC_BAKEU_SITE_URL=http://10.0.2.2:5173/`
+- Wi-Fi’dagi telefon: `EXPO_PUBLIC_BAKEU_SITE_URL=http://192.168.1.9:5173/` (IP’ni kompyuteringizning lokal manziliga almashtiring)
+- Boshqa deploy: `EXPO_PUBLIC_BAKEU_SITE_URL=https://your-site.example/`
 
-## Tekshirish
+`.env.local` ni o‘zgartirgandan keyin Expo serverini qayta ishga tushiring. HTTP manzillar faqat Expo development rejimida ishlatiladi. HTTPS talab qiladigan sayt funksiyalarini tekshirish uchun HTTPS manzilidan foydalaning.
 
 ```sh
 npm run check
-npm test
 npm run bundle
 ```
